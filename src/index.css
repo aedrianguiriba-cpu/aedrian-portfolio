@@ -154,3 +154,113 @@ body {
     --color-accent-soft: #dbeafe;
   }
 }
+
+@keyframes chip-float {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}
+
+.chip-float {
+  animation: chip-float 3.6s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-float {
+    animation: none;
+  }
+}
+
+@keyframes hero-scan {
+  from {
+    transform: translateY(-10%);
+  }
+  to {
+    transform: translateY(110%);
+  }
+}
+
+.hero-scan {
+  animation: hero-scan 4.5s linear infinite;
+}
+
+/* Animated name: flowing neon gradient with an occasional glitch */
+.name-fx {
+  position: relative;
+  display: inline-block;
+  background: linear-gradient(100deg, #3b82f6 15%, #22d3ee 38%, #7dd3fc 62%, #3b82f6 85%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.45));
+  animation: name-shimmer 4s linear infinite;
+}
+
+.name-fx::before,
+.name-fx::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  -webkit-text-fill-color: currentColor;
+  pointer-events: none;
+}
+
+.name-fx::before {
+  color: #22d3ee;
+  animation: name-glitch-a 5s steps(1) infinite;
+}
+
+.name-fx::after {
+  color: #7dd3fc;
+  animation: name-glitch-b 5s steps(1) infinite;
+}
+
+@keyframes name-shimmer {
+  to {
+    background-position: -220% center;
+  }
+}
+
+@keyframes name-glitch-a {
+  0%, 90%, 100% {
+    opacity: 0;
+  }
+  91% {
+    opacity: 0.9;
+    transform: translate(-4px, 1px);
+    clip-path: inset(10% 0 55% 0);
+  }
+  94% {
+    opacity: 0.9;
+    transform: translate(3px, -1px);
+    clip-path: inset(60% 0 8% 0);
+  }
+  97% {
+    opacity: 0;
+  }
+}
+
+@keyframes name-glitch-b {
+  0%, 91%, 100% {
+    opacity: 0;
+  }
+  92% {
+    opacity: 0.9;
+    transform: translate(4px, -1px);
+    clip-path: inset(50% 0 20% 0);
+  }
+  95% {
+    opacity: 0.9;
+    transform: translate(-3px, 1px);
+    clip-path: inset(5% 0 70% 0);
+  }
+  98% {
+    opacity: 0;
+  }
+}

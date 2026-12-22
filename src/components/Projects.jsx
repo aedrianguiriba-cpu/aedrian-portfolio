@@ -2,30 +2,122 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Star } from 'lucide-react'
 import { GithubIcon } from './icons'
 import HudPanel from './HudPanel'
+import ProjectMockup, { hasMockup } from './ProjectMockups'
 import Parallax from './Parallax'
 import SectionHeading from './SectionHeading'
 import { profile } from '../data'
 
 const REPO_COUNT = 6
+const PINNED = ['ovacare', 'power-track-electric-bill-monitoring-mobile-app']
+const HIDDEN = ['gotasknorush', 'g-fit-gym-tracker']
+
+function RepoPreview({ owner, repo }) {
+  const [failed, setFailed] = useState(false)
+
+  return (
+    <div className="relative aspect-[2/1] w-full overflow-hidden border-b border-border bg-background">
+      {failed ? (
+        <div
+          className="flex h-full w-full items-center justify-center bg-[linear-gradient(rgba(59,130,246,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(59,130,246,0.08)_1px,transparent_1px)] bg-[size:24px_24px]"
+          aria-hidden="true"
+        >
+          <span className="font-mono text-2xl font-bold uppercase tracking-widest text-accent/70">
+            {repo.name.slice(0, 2)}
+          </span>
+        </div>
+      ) : (
+        <img
+          src={`https://opengraph.githubassets.com/1/${owner}/${repo.name}`}
+          alt={`${repo.name} repository preview`}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      )}
+      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface/60 to-transparent" />
+    </div>
+  )
+}
+
+const CACHE_KEY = 'portfolio:repos:v1'
+const CACHE_TTL = 6 * 60 * 60 * 1000 // 6 hours — keeps us far below GitHub's 60 req/hr unauthenticated limit
+
+const FALLBACK = [
+  ['ovacare', 'PCOS tracker mobile app', ['Dart', 'C++']],
+  ['Power-Track-Electric-Bill-Monitoring-Mobile-App', 'Electric Bill Monitoring System with IoT Device', ['Dart', 'C++']],
+  ['OkayNext', 'Setlist manager connected to ableton.', ['Dart', 'C++']],
+  ['AquaFresh', 'Inventory Management System and Delivery Tracking for Water Refilling Stations.', ['Dart', 'C++']],
+  ['ManageMo', 'Supply Management System for State Universities', ['PHP', 'JavaScript']],
+  ['PresentPo', 'Student Attendance Tracker Mobile App', ['Dart', 'C++']],
+]
+
+function fallbackRepos(owner) {
+  return FALLBACK.map(([name, description, languages], i) => ({
+    id: `fallback-${i}`,
+    name,
+    description,
+    languages,
+    stargazers_count: 0,
+    html_url: `https://github.com/${owner}/${name}`,
+  }))
+}
+
+function readCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY))
+    return raw && Array.isArray(raw.repos) ? raw : null
+  } catch {
+    return null
+  }
+}
+
+function writeCache(repos) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), repos }))
+  } catch {
+    /* storage unavailable — ignore */
+  }
+}
 
 export default function Projects() {
   const { githubUsername } = profile
-  const [repos, setRepos] = useState([])
-  const [status, setStatus] = useState('loading')
+  const [repos, setRepos] = useState(() => readCache()?.repos ?? [])
+  const [status, setStatus] = useState(() => (readCache() ? 'loaded' : 'loading'))
 
   useEffect(() => {
     let cancelled = false
+
+    const cached = readCache()
+    if (cached && Date.now() - cached.ts < CACHE_TTL) return undefined
+
+    const useFallback = () => {
+      if (cancelled) return
+      // Rate-limited or offline: keep stale cache if we have it, otherwise the built-in list.
+      if (!cached) setRepos(fallbackRepos(githubUsername))
+      setStatus('loaded')
+    }
 
     fetch(`https://api.github.com/users/${githubUsername}/repos?per_page=100&sort=updated`)
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((data) => {
         if (cancelled) return
         const sorted = data
-          .filter((repo) => !repo.fork && !repo.name.toLowerCase().includes('portfolio'))
-          .sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at))
+          .filter(
+            (repo) =>
+              !repo.fork &&
+              !repo.name.toLowerCase().includes('portfolio') &&
+              !HIDDEN.includes(repo.name.toLowerCase())
+          )
+          .sort((a, b) => {
+            const pa = PINNED.indexOf(a.name.toLowerCase())
+            const pb = PINNED.indexOf(b.name.toLowerCase())
+            if (pa !== -1 || pb !== -1) return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb)
+            return new Date(b.pushed_at) - new Date(a.pushed_at)
+          })
           .slice(0, REPO_COUNT)
         setRepos(sorted)
         setStatus('loaded')
+        writeCache(sorted)
 
         Promise.allSettled(
           sorted.map((repo) =>
@@ -35,22 +127,20 @@ export default function Projects() {
           )
         ).then((results) => {
           if (cancelled) return
-          setRepos((current) =>
-            current.map((repo, i) => {
-              const result = results[i]
-              if (result.status !== 'fulfilled') return repo
-              const languages = Object.entries(result.value)
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 3)
-                .map(([name]) => name)
-              return languages.length ? { ...repo, languages } : repo
-            })
-          )
+          const withLanguages = sorted.map((repo, i) => {
+            const result = results[i]
+            if (result.status !== 'fulfilled') return repo
+            const languages = Object.entries(result.value)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 3)
+              .map(([name]) => name)
+            return languages.length ? { ...repo, languages } : repo
+          })
+          setRepos(withLanguages)
+          writeCache(withLanguages)
         })
       })
-      .catch(() => {
-        if (!cancelled) setStatus('error')
-      })
+      .catch(useFallback)
 
     return () => {
       cancelled = true
@@ -89,8 +179,14 @@ export default function Projects() {
                 href={repo.html_url}
                 target="_blank"
                 rel="noreferrer"
-                className="group flex flex-col p-6 transition-colors duration-200 hover:border-accent/50 cursor-pointer"
+                className="group flex flex-col overflow-hidden transition-colors duration-200 hover:border-accent/50 cursor-pointer"
               >
+                {hasMockup(repo.name) ? (
+                  <ProjectMockup name={repo.name} />
+                ) : (
+                  <RepoPreview owner={githubUsername} repo={repo} />
+                )}
+                <div className="flex flex-1 flex-col p-6">
                 <div className="flex items-start justify-between gap-4">
                   <h3 className="text-lg font-semibold uppercase text-foreground">{repo.name}</h3>
                   <ArrowUpRight
@@ -112,6 +208,7 @@ export default function Projects() {
                     <Star size={13} />
                     {repo.stargazers_count}
                   </span>
+                </div>
                 </div>
               </HudPanel>
             ))}
