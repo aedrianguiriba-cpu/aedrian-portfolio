@@ -79,6 +79,7 @@ export default function StarField() {
     const draw = (time) => {
       ctx.clearRect(0, 0, width, height)
 
+      const scrollY = window.scrollY
       const dx = (mouse.x - width / 2) / width
       const dy = (mouse.y - height / 2) / height
 
@@ -92,7 +93,9 @@ export default function StarField() {
         ctx.beginPath()
         ctx.fillStyle = star.accent ? accentColor : '#ffffff'
         ctx.globalAlpha = twinkle
-        ctx.arc(star.x * width + offsetX, star.y * height + offsetY, star.r, 0, Math.PI * 2)
+        const sy = reduced ? 0 : scrollY * star.depth * 0.45
+        const y = (((star.y * height + offsetY - sy) % height) + height) % height
+        ctx.arc(star.x * width + offsetX, y, star.r, 0, Math.PI * 2)
         ctx.fill()
       }
       ctx.globalAlpha = 1

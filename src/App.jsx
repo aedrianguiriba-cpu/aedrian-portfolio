@@ -11,6 +11,7 @@ import Experience from './components/Experience'
 import Education from './components/Education'
 import Certifications from './components/Certifications'
 import Footer from './components/Footer'
+import ScrollParallax from './components/ScrollParallax'
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
       </main>
       <Footer />
       <CommandPalette />
+      <ScrollParallax />
     </div>
   )
 }

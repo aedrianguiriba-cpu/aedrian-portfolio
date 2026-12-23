@@ -19,7 +19,7 @@ export default function Certifications() {
           description="Continued learning across project management, governance, and technical practice."
         />
 
-        <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div data-parallax-grid className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {certifications.map((cert) => (
             <HudPanel
               key={cert.title}

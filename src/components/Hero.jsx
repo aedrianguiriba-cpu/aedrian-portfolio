@@ -148,11 +148,7 @@ export default function Hero() {
             Hi, I&apos;m <span className="name-fx" data-text={first}>
               {first}
             </span>
-            <span className="text-accent">,</span>
-            <br />
-            builder &amp;
-            <br />
-            educator{' '}
+            {' '}
             <Zap className="inline-block h-9 w-9 -translate-y-1 fill-cyan-300 text-cyan-300 sm:h-12 sm:w-12" />
           </h1>
 

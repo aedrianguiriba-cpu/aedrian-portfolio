@@ -11,7 +11,10 @@ export default function Parallax({ speed = 0.2, className = '', ariaHidden = tru
     const apply = () => {
       ticking = false
       if (ref.current) {
-        ref.current.style.transform = `translate3d(0, ${window.scrollY * speed}px, 0)`
+        // relative to its section so blobs drift gently instead of flying off down the page
+        const box = ref.current.parentElement.getBoundingClientRect()
+        const dy = (window.innerHeight / 2 - (box.top + box.height / 2)) * speed
+        ref.current.style.transform = `translate3d(0, ${dy}px, 0)`
       }
     }
 

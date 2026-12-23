@@ -1,6 +1,6 @@
 export default function SectionHeading({ eyebrow, title, description }) {
   return (
-    <div className="mx-auto max-w-2xl text-center">
+    <div data-depth="0.07" className="mx-auto max-w-2xl text-center">
       <p className="inline-flex items-center gap-2 font-mono text-sm font-medium uppercase tracking-widest text-accent">
         <span className="hud-blink h-1.5 w-1.5 rounded-full bg-accent" />
         {eyebrow}

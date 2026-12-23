@@ -36,7 +36,7 @@ export default function About() {
           description="I'm a versatile IT professional who moves fluidly between software development, graphic design, and teaching, bringing a well-rounded perspective to every project I take on."
         />
 
-        <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div data-parallax-grid className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {points.map(({ icon: Icon, title, body }) => (
             <HudPanel
               key={title}
