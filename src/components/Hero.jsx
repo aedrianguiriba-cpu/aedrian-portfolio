@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUpRight, Check, MapPin, Zap } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, Check, MapPin } from 'lucide-react'
 import { GithubIcon, LinkedinIcon } from './icons'
 import Floaty from './Floaty'
 import AvatarPanel from './AvatarPanel'
@@ -67,7 +67,7 @@ function HeroVisual() {
       </div>
 
       {/* HUD cards */}
-      <Floaty amp={10} phase={0} className="pointer-events-none absolute -left-8 top-[16%] z-20 w-56">
+      <Floaty amp={10} phase={0} className="pointer-events-none absolute left-[2%] top-[10%] z-20 w-56">
       <HudPanel className="chip-float flex w-full items-center gap-3 !bg-white/[0.06] p-3 backdrop-blur-xl">
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-cyan-300/60 bg-cyan-400/10 font-mono font-bold text-cyan-200">
           A
@@ -137,32 +137,55 @@ export default function Hero() {
         className="pointer-events-none absolute -top-32 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]"
       />
 
-      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 md:pl-36 lg:grid-cols-2 lg:gap-8 2xl:pl-0">
+      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 md:pl-36 xl:grid-cols-2 xl:gap-10 2xl:pl-0">
         <div>
-          <p className="inline-flex items-center gap-2 border border-cyan-300/40 bg-cyan-400/10 px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.2em] text-cyan-200">
-            <span className="hud-blink h-1.5 w-1.5 bg-cyan-300" />
-            [ {roles[0]} · online ]
-          </p>
+          {/* cmd-style intro */}
+          <div className="w-full max-w-[30rem] border border-white/20 bg-[#0c0c0c] font-mono shadow-[0_0_40px_-12px_rgba(34,211,238,0.35)]">
+            <div className="flex items-center gap-2 bg-[#1b1b1b] pl-2 text-xs text-white/85">
+              <span className="flex h-4 w-4 items-center justify-center bg-black text-[8px] font-bold leading-none text-white ring-1 ring-white/30">&gt;_</span>
+              <span className="flex-1 truncate py-1.5">C:\Windows\System32\cmd.exe</span>
+              <span className="flex">
+                <span className="w-11 py-1.5 text-center hover:bg-white/10">&#x2500;</span>
+                <span className="w-11 py-1.5 text-center hover:bg-white/10">&#x25A1;</span>
+                <span className="w-11 py-1.5 text-center hover:bg-[#c42b1c]">&#x2715;</span>
+              </span>
+            </div>
+            <div className="space-y-1 p-4 text-[13.5px] leading-relaxed text-[#cccccc] sm:text-sm">
+              <p className="text-white/55">Microsoft Windows [Version 10.0.26300.0]</p>
+              <p className="pb-2 text-white/55">(c) Aedrian Guiriba. All rights reserved.</p>
 
-          <h1 className="mt-6 text-5xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl xl:text-[3.6rem]">
-            Hi, I&apos;m <span className="name-fx" data-text={first}>
-              {first}
-            </span>
-            {' '}
-            <Zap className="inline-block h-9 w-9 -translate-y-1 fill-cyan-300 text-cyan-300 sm:h-12 sm:w-12" />
-          </h1>
+              <h1 className="font-normal">
+                <span className="text-cyan-300">C:\Users\{first}&gt;</span>{' '}
+                <span className="cmd-type" style={{ '--n': 6, '--dur': '0.5s', '--d': '0.4s' }}>whoami</span>
+              </h1>
+              <p className="cmd-line text-2xl font-bold text-white sm:text-[1.75rem]" style={{ '--d': '1s' }}>
+                Hi, I&apos;m{' '}
+                <span className="name-fx" data-text={first}>
+                  {first}
+                </span>
+              </p>
+              <p className="cmd-line pb-2 text-white/70" style={{ '--d': '1.1s' }}>
+                {roles[0]} · online
+              </p>
 
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">{profile.tagline}</p>
+              <p>
+                <span className="text-cyan-300">C:\Users\{first}&gt;</span>{' '}
+                <span className="cmd-type" style={{ '--n': 9, '--dur': '0.7s', '--d': '1.6s' }}>cat about</span>
+              </p>
+              <p className="cmd-line pb-2 text-white/85" style={{ '--d': '2.4s' }}>{profile.tagline}</p>
 
-          <p className="mt-4 font-mono text-xs text-cyan-300/80">
-            <span className="text-cyan-300">&gt;</span> open_to_new_opportunities
-            <span className="hud-blink ml-0.5 inline-block h-3 w-1.5 translate-y-0.5 bg-cyan-300" />
-          </p>
+              <p>
+                <span className="text-cyan-300">C:\Users\{first}&gt;</span>{' '}
+                <span className="cmd-type text-cyan-200" style={{ '--n': 25, '--dur': '1.3s', '--d': '3s' }}>open_to_new_opportunities</span>
+                <span className="hud-blink ml-0.5 inline-block h-[1.05em] w-2.5 translate-y-0.5 bg-[#cccccc]" />
+              </p>
+            </div>
+          </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex w-full max-w-[30rem] flex-wrap items-center gap-3">
             <a
               href="#experience"
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-400 to-blue-500 px-8 py-3.5 font-mono text-sm font-bold uppercase tracking-wider text-slate-950 transition-[filter] duration-200 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
+              className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-slate-950 transition-[filter] duration-200 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
             >
               View my experience
               <ArrowUpRight size={18} />
@@ -170,7 +193,7 @@ export default function Hero() {
             <button
               type="button"
               onClick={() => setResumeOpen(true)}
-              className="inline-flex items-center gap-2 border border-cyan-300/50 px-6 py-3.5 font-mono text-sm font-semibold uppercase tracking-wider text-cyan-100 transition-all duration-200 hover:bg-cyan-400/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
+              className="inline-flex items-center gap-2 whitespace-nowrap border border-cyan-300/50 px-5 py-3.5 font-mono text-xs font-semibold uppercase tracking-wider text-cyan-100 transition-all duration-200 hover:bg-cyan-400/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
             >
               View resume
             </button>
@@ -196,7 +219,7 @@ export default function Hero() {
             </div>
           </div>
 
-          <dl className="mt-10 flex gap-6">
+          <dl className="mt-8 flex w-full max-w-[30rem] justify-between gap-6 border-t border-cyan-300/20 pt-6">
             {stats.map((s) => (
               <div key={s.label} className="border-l-2 border-cyan-300/60 pl-3">
                 <dd className="font-mono text-2xl font-bold tabular-nums text-cyan-100 [text-shadow:0_0_14px_rgba(34,211,238,0.55)]">{s.value}</dd>

@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Float32BufferAttribute, Matrix4, PMREMGenerator, ShapeGeometry, SphereGeometry, CanvasTexture, Quaternion, SRGBColorSpace, Shape, Vector3 } from 'three'
-import { setTouchPoints, getTargets, consumeHit } from './robotTouch'
+import { setTouchPoints } from './robotTouch'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 // A friendly 3D robot built from primitives: boxy metal head, LED visor eyes that
@@ -53,11 +53,20 @@ function Limb({ from, to, radius, color }) {
     return {
       position: a.clone().add(b).multiplyScalar(0.5).toArray(),
       quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize()),
-      length: Math.max(0.01, len - radius * 2),
+      length: Math.max(0.01, len),
     }
-  }, [from, to, radius])
+  }, [from, to])
 
-  return <Part geo={['capsuleGeometry', [radius, length, 8, 24]]} color={color} position={position} quaternion={quaternion} />
+  // a straight rod with a collar ring at each end where it seats into a joint
+  return (
+    <group position={position} quaternion={quaternion}>
+      <Part geo={['cylinderGeometry', [radius, radius, length, 24]]} color={color} />
+      {[-1, 1].map((e) => (
+        <Part key={e} geo={['cylinderGeometry', [radius * 1.18, radius * 1.18, 0.07, 24]]} color={SHORTS} position={[0, e * (length / 2 - 0.1), 0]} />
+      ))}
+      <Part geo={['cylinderGeometry', [radius * 1.06, radius * 1.06, 0.035, 24]]} color={TEE_DARK} position={[0, 0, 0]} />
+    </group>
+  )
 }
 
 function roundedRect(w, h, r) {
@@ -247,17 +256,19 @@ function Head({ headRef, pupilsRef }) {
 
 // ── hands ────────────────────────────────────────────────────────────────────
 
-/** One finger: two capsule segments that can curl toward the palm (+z). */
-function Finger({ x, len, curl }) {
-  const r = 0.037
-  const a = len * 0.55
-  const b = len * 0.45
+/** One robot finger: two rounded segments joined by a small hinge pin, curling toward the palm (+z). */
+function Finger({ x, len, curl, refA, refB }) {
+  const r = 0.036
+  const a = len * 0.5
+  const b = len * 0.42
   return (
-    <group position={[x, 0.1, 0]} rotation={[0, 0, -x * 1.5]}>
-      <group rotation={[curl * 0.55, 0, 0]}>
-        <Part geo={['capsuleGeometry', [r, a, 6, 14]]} color={SKIN} position={[0, a / 2 + r, 0]} />
-        <group position={[0, a + r, 0]} rotation={[curl * 0.95, 0, 0]}>
-          <Part geo={['capsuleGeometry', [r * 0.92, b, 6, 14]]} color={SKIN} position={[0, b / 2 + r * 0.9, 0]} />
+    <group position={[x, 0.1, 0]} rotation={[0, 0, -x * 1.3]}>
+      <group ref={refA} rotation={[curl * 0.6, 0, 0]}>
+        <Part geo={['capsuleGeometry', [r, a, 6, 14]]} color={SKIN} position={[0, a / 2 + r * 0.6, 0]} />
+        <Part geo={['cylinderGeometry', [r * 0.8, r * 0.8, r * 2.9, 6]]} color={SHORTS} position={[0, a + r * 1.2, 0]} rotation={[0, 0, Math.PI / 2]} />
+        <group ref={refB} position={[0, a + r * 1.2, 0]} rotation={[curl * 1.0, 0, 0]}>
+          <Part geo={['capsuleGeometry', [r * 0.92, b, 6, 14]]} color={SKIN} position={[0, b / 2 + r * 0.6, 0]} />
+          <Part geo={['capsuleGeometry', [r * 0.78, 0.012, 4, 12]]} color={TEE_DARK} position={[0, b + r * 1.4, r * 0.35]} />
         </group>
       </group>
     </group>
@@ -265,24 +276,43 @@ function Finger({ x, len, curl }) {
 }
 
 const FINGERS = [
-  [-0.095, 0.15],
-  [-0.032, 0.185],
-  [0.032, 0.17],
-  [0.095, 0.13],
+  [-0.1, 0.16],
+  [-0.034, 0.2],
+  [0.034, 0.185],
+  [0.1, 0.14],
 ]
 
-/** A hand with palm, four fingers and a thumb. Fingers point +y, palm faces +z. */
-function Hand({ position, rotation, curl = 0.2, side = 1, scale = 1 }) {
+/** A robot hand: block palm with a knuckle bar and back plate, four jointed fingers and a thumb. Fingers point +y, palm faces +z. */
+function Hand({ position, rotation, curl = 0.2, side = 1, scale = 1, grip }) {
+  const joints = useRef([])
+  const thumb = useRef(null)
+  const closed = useRef(0)
+  // fingers open as the ball approaches and close around it; at rest they breathe and ripple
+  useFrame((state, delta) => {
+    const target = grip ? grip.current : 0
+    closed.current += (target - closed.current) * Math.min(1, delta * 7)
+    const g = closed.current
+    const t = state.clock.elapsedTime
+    for (let i = 0; i < FINGERS.length; i++) {
+      const c = 0.18 + g * 0.95 + (1 - g) * Math.sin(t * 1.6 + i * 0.75) * 0.08
+      if (joints.current[i * 2]) joints.current[i * 2].rotation.x = c * 0.6
+      if (joints.current[i * 2 + 1]) joints.current[i * 2 + 1].rotation.x = c * 1.05
+    }
+    if (thumb.current) thumb.current.rotation.x = 0.15 + g * 0.8 + (1 - g) * Math.sin(t * 1.4 + 2) * 0.06
+  })
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <Part geo={['sphereGeometry', [0.15, 28, 20]]} color={SKIN} scale={[1.02, 1.05, 0.55]} />
-      {FINGERS.map(([x, len]) => (
-        <Finger key={x} x={x} len={len} curl={curl} />
+      <Part geo={['boxGeometry', [0.3, 0.22, 0.13]]} color={SKIN} position={[0, -0.01, 0]} />
+      <Part geo={['boxGeometry', [0.31, 0.045, 0.14]]} color={SHORTS} position={[0, 0.1, 0]} />
+      <Part geo={['boxGeometry', [0.2, 0.12, 0.03]]} color={TEE_DARK} position={[0, -0.01, -0.075]} />
+      {FINGERS.map(([x, len], i) => (
+        <Finger key={x} x={x} len={len} curl={curl} refA={(n) => (joints.current[i * 2] = n)} refB={(n) => (joints.current[i * 2 + 1] = n)} />
       ))}
-      <group position={[side * 0.13, -0.03, 0.03]} rotation={[0.25, 0, -side * 0.85]}>
-        <Part geo={['capsuleGeometry', [0.042, 0.07, 6, 14]]} color={SKIN} position={[0, 0.06, 0]} />
-        <group position={[0, 0.12, 0]} rotation={[curl * 0.8, 0, side * 0.2]}>
-          <Part geo={['capsuleGeometry', [0.038, 0.06, 6, 14]]} color={SKIN} position={[0, 0.05, 0]} />
+      <group position={[side * 0.16, -0.04, 0.02]} rotation={[0.2, 0, -side * 0.9]}>
+        <Part geo={['capsuleGeometry', [0.042, 0.06, 6, 14]]} color={SKIN} position={[0, 0.06, 0]} />
+        <Part geo={['cylinderGeometry', [0.034, 0.034, 0.11, 6]]} color={SHORTS} position={[0, 0.13, 0]} rotation={[0, 0, Math.PI / 2]} />
+        <group ref={thumb} position={[0, 0.13, 0]} rotation={[curl * 0.9, 0, side * 0.2]}>
+          <Part geo={['capsuleGeometry', [0.038, 0.05, 6, 14]]} color={SKIN} position={[0, 0.05, 0]} />
         </group>
       </group>
     </group>
@@ -327,10 +357,14 @@ const S_R = [0.56, 0.72, 0.05] // shoulder, relaxed arm (screen right)
 
 /** A two-bone arm (upper arm, elbow, forearm, hand) posed every frame by inverse kinematics. */
 function ReachArm({ side, shoulder, slot }) {
-  const { upper, upperLen, elbow, fore, foreLen, hand } = slot
+  const { upper, upperLen, elbow, fore, foreLen, hand, grip } = slot
   return (
     <>
-      <Part geo={['sphereGeometry', [0.2, 24, 18]]} color={SHORTS} position={shoulder} />
+      {/* shoulder: hex joint housing with an outer cap, a top plate and a bridge into the torso */}
+      <Part geo={['cylinderGeometry', [0.22, 0.22, 0.3, 6]]} color={SHORTS} position={shoulder} rotation={[0, 0, Math.PI / 2]} />
+      <Part geo={['cylinderGeometry', [0.15, 0.15, 0.06, 6]]} color={SKIN} position={[shoulder[0] + side * 0.17, shoulder[1], shoulder[2]]} rotation={[0, 0, Math.PI / 2]} />
+      <Part geo={['boxGeometry', [0.34, 0.07, 0.36]]} color={SKIN} position={[shoulder[0] + side * 0.02, shoulder[1] + 0.2, shoulder[2]]} />
+      <Part geo={['boxGeometry', [0.3, 0.2, 0.24]]} color={SHORTS} position={[shoulder[0] - side * 0.2, shoulder[1], shoulder[2]]} />
       <group ref={upper} position={shoulder}>
         <Part geo={['cylinderGeometry', [0.2, 0.17, 0.3, 20]]} color={TEE} position={[0, -0.15, 0]} />
         <group ref={upperLen} position={[0, -0.3, 0]}>
@@ -341,9 +375,11 @@ function ReachArm({ side, shoulder, slot }) {
         </group>
       </group>
       <group ref={elbow}>
-        <Part geo={['sphereGeometry', [0.14, 20, 16]]} color={SHORTS} />
+        <Part geo={['cylinderGeometry', [0.14, 0.14, 0.26, 6]]} color={SHORTS} rotation={[0, 0, Math.PI / 2]} />
+        <Part geo={['cylinderGeometry', [0.065, 0.065, 0.34, 6]]} color={SKIN} rotation={[0, 0, Math.PI / 2]} />
       </group>
       <group ref={fore}>
+        <Part geo={['cylinderGeometry', [0.135, 0.135, 0.16, 20]]} color={SHORTS} position={[0, -0.1, 0]} />
         <group ref={foreLen}>
           <mesh position={[0, -0.5, 0]}>
             <cylinderGeometry args={[0.1, 0.1, 1, 16]} />
@@ -352,7 +388,9 @@ function ReachArm({ side, shoulder, slot }) {
         </group>
       </group>
       <group ref={hand}>
-        <Hand curl={0.7} side={-side} scale={1.05} />
+        <Part geo={['cylinderGeometry', [0.125, 0.125, 0.12, 20]]} color={SHORTS} position={[0, -0.16, 0]} />
+        <Part geo={['cylinderGeometry', [0.135, 0.135, 0.03, 20]]} color={SKIN} position={[0, -0.1, 0]} />
+        <Hand curl={0.9} side={-side} scale={1.1} grip={grip} />
       </group>
     </>
   )
@@ -382,14 +420,16 @@ function Body({ arms, legRefs }) {
         return (
           <group key={s} ref={(n) => (legRefs.current.hip[i] = n)} position={[s * 0.26, -0.75, 0]}>
             <group position={[-s * 0.26, 0.75, 0]}>
-              <Limb from={[s * 0.26, -0.75, 0]} to={[s * 0.27, -1.3, 0]} radius={0.15} color={SKIN} />
-              <Part geo={['sphereGeometry', [0.17, 24, 18]]} color={SHORTS} position={knee} />
+              <Part geo={['cylinderGeometry', [0.19, 0.19, 0.36, 6]]} color={SHORTS} position={[s * 0.26, -0.75, 0]} rotation={[0, 0, Math.PI / 2]} />
+              <Limb from={[s * 0.26, -0.75, 0]} to={[s * 0.27, -1.38, 0]} radius={0.14} color={SKIN} />
+              <Part geo={['cylinderGeometry', [0.17, 0.17, 0.34, 6]]} color={SHORTS} position={knee} rotation={[0, 0, Math.PI / 2]} />
+              <Part geo={['cylinderGeometry', [0.07, 0.07, 0.42, 6]]} color={SKIN} position={knee} rotation={[0, 0, Math.PI / 2]} />
               <group ref={(n) => (legRefs.current.shin[i] = n)} position={knee}>
                 <group position={[-knee[0], -knee[1], -knee[2]]}>
-                  <Limb from={[s * 0.27, -1.4, 0]} to={ankle} radius={0.13} color={SKIN} />
+                  <Limb from={[s * 0.27, -1.38, 0]} to={ankle} radius={0.12} color={SKIN} />
                   <group ref={(n) => (legRefs.current.foot[i] = n)} position={ankle}>
                     <group position={[-ankle[0], -ankle[1], -ankle[2]]}>
-                      <Part geo={['sphereGeometry', [0.13, 20, 16]]} color={SHORTS} position={ankle} />
+                      <Part geo={['cylinderGeometry', [0.13, 0.13, 0.28, 6]]} color={SHORTS} position={ankle} rotation={[0, 0, Math.PI / 2]} />
                       <Part geo={['boxGeometry', [0.36, 0.2, 0.66]]} color={TEE} position={[s * 0.28, -2.1, 0.12]} />
                       <Part geo={['boxGeometry', [0.3, 0.12, 0.16]]} color={SHORTS} position={[s * 0.28, -2.15, 0.46]} />
                     </group>
@@ -473,8 +513,8 @@ const vP = new Vector3()
 const vF = new Vector3()
 const vX = new Vector3()
 const vN = new Vector3(0, -1, 0)
-const aim = new Vector3()
 const m4 = new Matrix4()
+const qT = new Quaternion()
 const vTp = new Vector3()
 
 function Character() {
@@ -488,13 +528,12 @@ function Character() {
   const body = useRef()
   const neck = useRef()
   const arms = useMemo(() => {
-    const slot = () => ({ upper: { current: null }, upperLen: { current: null }, elbow: { current: null }, fore: { current: null }, foreLen: { current: null }, hand: { current: null } })
+    const slot = () => ({ upper: { current: null }, upperLen: { current: null }, elbow: { current: null }, fore: { current: null }, foreLen: { current: null }, hand: { current: null }, grip: { current: 0 }, tgt: { current: null } })
     return { L: slot(), R: slot() }
   }, [])
   const ball = useRef()
   const drift = useRef(0)
   const prevPts = useRef([])
-  const throwRef = useRef({ phase: 'hold', t: 0, next: 4, w: 1, tx: 0, ty: 0, tz: 0.7 })
   const ballState = useRef({ x: 0.3, y: 0.7, z: 0.7, vx: 0, vy: 0, vz: 0 })
   const legs = useRef({ hip: [], shin: [], foot: [] })
   const phase = useRef(0)
@@ -551,11 +590,19 @@ function Character() {
       flip.current.scale.set(1 + 0.08 * Math.max(0, 0.15 - k) * 5 * (k >= 0 ? 1 : 0), 1 - 0.08 * Math.max(0, 0.15 - k) * 5 * (k >= 0 ? 1 : 0), 1)
     }
     if (root.current) {
-      root.current.rotation.z += (-px * 0.07 + (calm ? 0 : Math.sin(t * 0.55) * 0.035) - root.current.rotation.z) * ease
-      root.current.rotation.x = calm ? 0 : Math.sin(t * 0.7 + 1) * 0.03
-      const targetY = px * 0.5 + (calm ? 0 : Math.sin(t * 0.6) * 0.08)
-      root.current.rotation.y += (targetY - root.current.rotation.y) * ease
-      root.current.position.y = -0.85 + (calm ? 0 : Math.sin(t * 0.9) * 0.16 + 0.08)
+      // outer space: no up or down, so it tumbles lazily on every axis and drifts around
+      const drifting = calm ? 0 : 1
+      const zt = -px * 0.07 + drifting * (Math.sin(t * 0.31) * 0.3 + Math.sin(t * 0.13 + 1) * 0.12)
+      const xt = drifting * (Math.sin(t * 0.23 + 1) * 0.2 + Math.sin(t * 0.11) * 0.1)
+      const yt = px * 0.5 + drifting * Math.sin(t * 0.17) * 0.45
+      root.current.rotation.z += (zt - root.current.rotation.z) * ease
+      root.current.rotation.x += (xt - root.current.rotation.x) * ease
+      root.current.rotation.y += (yt - root.current.rotation.y) * ease
+      // spin about the body's middle, not its feet
+      const half = 1.25 * 0.92
+      const rz = root.current.rotation.z
+      root.current.position.x = Math.sin(rz) * half + drifting * Math.sin(t * 0.21) * 0.25
+      root.current.position.y = -0.85 + (1 - Math.cos(rz)) * half + drifting * (Math.sin(t * 0.37) * 0.2 + Math.sin(t * 0.9) * 0.05 + 0.08)
     }
     if (head.current) {
       head.current.rotation.y += (px * 0.35 - head.current.rotation.y) * ease
@@ -590,69 +637,16 @@ function Character() {
     drift.current += delta * (calm ? 0.3 : 1)
     const bs = ballState.current
     const dt = Math.min(delta, 0.05)
-    // catch, wind up and throw the ball at one of the floating elements, which shatters on impact
-    const th = throwRef.current
-    if (th.phase === 'hold') {
-      if (!calm && t > th.next && air === 0) {
-        const alive = [...getTargets()].filter((o) => !o.dead)
-        if (alive.length && state.camera) {
-          const pick = alive[Math.floor(Math.random() * alive.length)]
-          const r = pick.el.getBoundingClientRect()
-          const box = gl.domElement.getBoundingClientRect()
-          const cam = state.camera
-          const dist = cam.position.z - 0.7 * 0.92
-          const halfH = Math.tan((cam.fov * Math.PI) / 360) * dist
-          const halfW = halfH * (box.width / box.height)
-          const nx = ((r.left + r.width / 2 - box.left) / box.width) * 2 - 1
-          const ny = 1 - ((r.top + r.height / 2 - box.top) / box.height) * 2
-          th.tx = (nx * halfW) / 0.92
-          th.ty = (ny * halfH - (root.current ? root.current.position.y : -0.95)) / 0.92
-          th.tz = 0.7
-          th.phase = 'wind'
-          th.t = t
-        } else {
-          th.next = t + 2
-        }
-      }
-    } else if (th.phase === 'wind') {
-      if (t - th.t > 0.45) {
-        th.phase = 'fly'
-        th.t = t
-        const dx = th.tx - bs.x
-        const dy = th.ty - bs.y
-        const dz = th.tz - bs.z
-        const len = Math.hypot(dx, dy, dz) || 1
-        bs.vx = (dx / len) * 11
-        bs.vy = (dy / len) * 11
-        bs.vz = (dz / len) * 11
-      }
-    } else if (th.phase === 'fly') {
-      const gone = Math.hypot(th.tx - bs.x, th.ty - bs.y) < 0.15 || t - th.t > 1.4
-      if (consumeHit() || gone) {
-        th.phase = 'hold'
-        th.next = t + 3 + Math.random() * 2.5
-      }
-    }
-    th.w += ((th.phase === 'fly' ? 0 : 1) - th.w) * Math.min(1, delta * 7)
     const idleX = Math.sin(drift.current * 0.7) * 0.55
     const idleY = 0.7 + Math.sin(drift.current * 1.1) * 0.15
     const follow = calm ? 0 : 1
-    let txr = follow ? px * 1.15 : idleX
+    const txr = follow ? px * 1.15 : idleX
     let tyr = follow ? 0.8 - py * 1.0 : idleY
     tyr = Math.max(0.05, Math.min(1.4, tyr))
-    let tzr = 0.7 + Math.max(0, tyr - 0.9) * 0.6
-    if (th.phase === 'wind') {
-      // pull the ball back to wind up
-      txr = th.tx > 0 ? -0.6 : 0.6
-      tyr = 1.0
-      tzr = 0.25
-    }
-    const flying = th.phase === 'fly'
-    const k = th.phase === 'wind' ? 40 : 16
-    const c = th.phase === 'wind' ? 9 : 4.5
-    const ax = flying ? 0 : k * (txr - bs.x) - c * bs.vx
-    const ay = flying ? 0 : k * (tyr - bs.y) - c * bs.vy
-    const az = flying ? 0 : k * (tzr - bs.z) - c * bs.vz
+    const tzr = 0.7 + Math.max(0, tyr - 0.9) * 0.6
+    const ax = 16 * (txr - bs.x) - 4.5 * bs.vx
+    const ay = 16 * (tyr - bs.y) - 4.5 * bs.vy
+    const az = 16 * (tzr - bs.z) - 4.5 * bs.vz
     bs.vx += ax * dt
     bs.vy += ay * dt
     bs.vz += az * dt
@@ -671,8 +665,17 @@ function Character() {
       ball.current.rotation.y += delta * (0.8 + speed * 2.5) * (1 - shot)
     }
     const ARM = 0.64 // bone length: the arm bends at the elbow
-    const reachArm = (a, side, S, target, ballTarget) => {
+    const reachArm = (a, side, S, target, ballTarget, grip = 0) => {
       if (!a.upper.current || !a.fore.current || !a.hand.current) return
+      a.grip.current = Math.max(0, Math.min(1, (grip - 0.45) / 0.45))
+      // the hand glides to its target instead of snapping, and the wrist turns smoothly
+      if (!a.tgt.current) a.tgt.current = [target[0], target[1], target[2]]
+      const sm = a.tgt.current
+      const follow = Math.min(1, delta * 11)
+      sm[0] += (target[0] - sm[0]) * follow
+      sm[1] += (target[1] - sm[1]) * follow
+      sm[2] += (target[2] - sm[2]) * follow
+      target = sm
       vS.set(S[0], S[1], S[2])
       vT.set(target[0] / 0.62, (target[1] - 0.3) / 0.62, target[2] / 0.62)
       vV.copy(vT).sub(vS)
@@ -694,41 +697,39 @@ function Character() {
       a.fore.current.position.copy(vE)
       a.fore.current.quaternion.setFromUnitVectors(DOWN, vF.divideScalar(lenF))
       a.foreLen.current.scale.y = Math.max(0.01, lenF)
-      if (ballTarget) {
-        // palm toward the ball, fingers along the forearm
-        vN.set(ballTarget[0] - target[0], ballTarget[1] - target[1], ballTarget[2] - target[2]).normalize()
-        vX.copy(vF).addScaledVector(vN, -vF.dot(vN))
-        if (vX.lengthSq() < 0.01) vX.set(0, 1, 0)
-        vX.normalize()
-      } else {
-        vN.set(0, -1, 0)
-        vX.set(vF.x, 0, vF.z)
-        if (vX.lengthSq() < 0.01) vX.set(0, 0, 1)
-        vX.normalize()
+      // palm turns smoothly from facing front (resting) to facing the ball (catching); the fingers follow the
+      // forearm with a little lift so the hand wraps over the ball instead of twisting around the wrist
+      vN.set(0, 0.7, 1).normalize() // resting: palm faces the viewer and tilts up
+      if (ballTarget && grip > 0.001) {
+        vX.set(ballTarget[0] - target[0], ballTarget[1] - target[1], ballTarget[2] - target[2]).normalize()
+        vN.lerp(vX, grip).normalize()
       }
+      vX.copy(vF)
+      vX.set(vX.x, vX.y + 0.35 * grip, vX.z)
+      vX.addScaledVector(vN, -vX.dot(vN))
+      if (vX.lengthSq() < 0.01) vX.set(0, 0, 1).addScaledVector(vN, -vN.z)
+      vX.normalize()
       vP.crossVectors(vX, vN)
       m4.makeBasis(vP, vX, vN)
       a.hand.current.position.copy(vT)
-      a.hand.current.quaternion.setFromRotationMatrix(m4)
+      qT.setFromRotationMatrix(m4)
+      a.hand.current.quaternion.slerp(qT, Math.min(1, delta * 12))
     }
     // each hand cups the ball from the shoulder side; the far hand reaches out as the ball drifts closer
     const ballPos = [bx, by, bz]
     const handFor = (S, side, weight) => {
-      const sx = S[0] * 0.62
-      const sy = S[1] * 0.62 + 0.3
-      const sz = S[2] * 0.62
-      aim.set(sx - bx, sy - by, sz - bz).normalize()
-      const reach = [bx + aim.x * 0.3, by + aim.y * 0.3, bz + aim.z * 0.3]
-      const rest = [side * 0.5, 0.15, 0.25]
+      // hands hold the ball from either side, palms facing each other, fingers wrapping forward
+      const reach = [bx + side * 0.31, by - 0.04, bz + 0.02]
+      const rest = [side * 0.5 + Math.sin(t * 0.9 + side) * 0.02, 0.15 + Math.sin(t * 1.3 + side * 2) * 0.035, 0.25 + Math.sin(t * 1.1 + side) * 0.02]
       const w = Math.min(1, weight)
       return [rest[0] + (reach[0] - rest[0]) * w, rest[1] + (reach[1] - rest[1]) * w, rest[2] + (reach[2] - rest[2]) * w, w]
     }
-    const wR = Math.max(Math.min(1, 0.55 + bx * 1.4) * th.w, shot)
-    const wL = Math.max(Math.min(1, 0.55 - bx * 1.4) * th.w, shot * 0.6)
+    const wR = Math.max(Math.min(1, 0.55 + bx * 1.4), shot)
+    const wL = Math.max(Math.min(1, 0.55 - bx * 1.4), shot * 0.6)
     const tR = handFor(S_R, 1, wR)
     const tL = handFor(S_L, -1, wL)
-    reachArm(arms.R, 1, S_R, tR, tR[3] > 0.5 ? ballPos : null)
-    reachArm(arms.L, -1, S_L, tL, tL[3] > 0.5 ? ballPos : null)
+    reachArm(arms.R, 1, S_R, tR, ballPos, tR[3])
+    reachArm(arms.L, -1, S_L, tL, ballPos, tL[3])
     // publish where the robot's solid parts are on screen so the hero's floating elements can be shoved
     if (state.camera && root.current && head.current) {
       const box = gl.domElement.getBoundingClientRect()
@@ -751,11 +752,7 @@ function Character() {
         make(head.current, -0.65, 0.62, 1),
         make(head.current, -1.15, 0.5, 2),
       ]
-      if (ball.current) {
-        const bp = make(ball.current, 0, 0.26, 3)
-        bp.flying = th.phase === 'fly'
-        pts.push(bp)
-      }
+      if (ball.current) pts.push(make(ball.current, 0, 0.26, 3))
       if (arms.R.hand.current) pts.push(make(arms.R.hand.current, 0, 0.22, 4))
       if (arms.L.hand.current) pts.push(make(arms.L.hand.current, 0, 0.22, 5))
       prevPts.current = pts
